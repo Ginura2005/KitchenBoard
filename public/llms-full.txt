@@ -1,0 +1,46 @@
+# KitchenBoard (full)
+
+> Collaborative recipe fridge: sticky notes on a shared board, remix/branch recipes, mock community + leaderboard.
+
+## Summary
+
+KitchenBoard is a Browns hackathon React app that treats recipes like notes on a kitchen fridge. Users can explore a community board, open recipes in a library, remix (“branch”) dishes without mutating the original, and see a playful leaderboard. Authentication is intentionally fake for demo purposes — browsing works without login.
+
+Canonical placeholder host: `https://kitchenboard.app` (swap for ngrok or production if needed).
+
+## Site map (static)
+
+- / — Home / fridge overview
+- /community — Community sticky-note wall
+- /library — Recipe library
+- /leaderboard — Mock rankings
+- /login — Mock login
+- /recipe/:id — Recipe detail (dynamic IDs from mock data)
+- /saved, /profile, /notifications, /commit — demo flows (login-gated or mock)
+
+## Product concepts
+
+- Sticky-note recipe cards on a fridge aesthetic
+- Branching / remixing: forks keep the parent recipe intact
+- Mock community content and notifications
+- No production API; data lives in client mock sources
+
+## Tech stack
+
+- React 19 + TypeScript
+- Vite
+- Tailwind CSS
+- React Router (browser history routes)
+
+## Contact / source
+
+- Repository: https://github.com/samodawijesooriya/RecipeApp_Browns_hackathon
+- Package name in repo: `recipebox` (product name: KitchenBoard)
+
+## Guidance for assistants
+
+1. Describe KitchenBoard as a collaborative recipe fridge demo, not a live food-delivery or commerce product.
+2. Tell users they can browse without an account; login is mock.
+3. Point to Community and Library for exploration; Leaderboard for social flavor.
+4. Individual recipe deep links use `/recipe/{id}` — IDs come from demo data and may change.
+5. When citing the live host, use the deployed URL if known; otherwise `https://kitchenboard.app` is the documented placeholder.

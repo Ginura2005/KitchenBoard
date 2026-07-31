@@ -1,9 +1,7 @@
-/* eslint-disable react-refresh/only-export-components */
 import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -12,14 +10,13 @@ import type {
   Recipe,
   RecipeDraft,
   User,
+  VoteDirection,
 } from "../types/recipe";
 import {
   mockNotifications,
   mockRecipes,
   mockUsers,
 } from "../data/mockData";
-
-export type VoteDirection = 1 | -1;
 
 interface PersistedState {
   version: 5;
@@ -44,7 +41,6 @@ interface RecipeContextValue {
   votes: Record<string, VoteDirection>;
   getRecipe: (id: string) => Recipe | undefined;
   getBranches: (id: string) => Recipe[];
-  voteScore: (recipe: Recipe) => number;
   addRecipe: (draft: RecipeDraft) => Recipe | null;
   deleteRecipe: (id: string) => void;
   approveRecipe: (id: string) => void;
@@ -166,8 +162,15 @@ function loadPersisted(): PersistedState | null {
   }
 }
 
+/** One-shot cache so multiple useState initializers share a single parse. */
+let initialPersisted: PersistedState | null | undefined;
+function getInitialPersisted(): PersistedState | null {
+  if (initialPersisted === undefined) initialPersisted = loadPersisted();
+  return initialPersisted;
+}
+
 /** Resolve a mock user by id, handle, or name. Unknown → Alex (u-you). */
-export function resolveMockUser(identifier: string): User {
+function resolveMockUser(identifier: string): User {
   const raw = identifier.trim();
   if (!raw) return usersById["u-you"];
 
@@ -189,21 +192,18 @@ export function resolveMockUser(identifier: string): User {
 }
 
 export function RecipeProvider({ children }: { children: ReactNode }) {
-  const persisted = useMemo(() => loadPersisted(), []);
-  const initialAuthId = useMemo(() => loadAuthUserId(), []);
-
-  const [authUserId, setAuthUserId] = useState<string | null>(initialAuthId);
+  const [authUserId, setAuthUserId] = useState<string | null>(loadAuthUserId);
   const [recipes, setRecipes] = useState<Recipe[]>(
-    persisted?.recipes ?? mockRecipes,
+    () => getInitialPersisted()?.recipes ?? mockRecipes,
   );
   const [savedByUser, setSavedByUser] = useState<Record<string, string[]>>(
-    persisted?.savedByUser ?? { "u-you": DEFAULT_SAVES },
+    () => getInitialPersisted()?.savedByUser ?? { "u-you": DEFAULT_SAVES },
   );
   const [votesByUser, setVotesByUser] = useState<
     Record<string, Record<string, VoteDirection>>
-  >(persisted?.votesByUser ?? {});
+  >(() => getInitialPersisted()?.votesByUser ?? {});
   const [notifications, setNotifications] = useState<AppNotification[]>(
-    persisted?.notifications ?? mockNotifications,
+    () => getInitialPersisted()?.notifications ?? mockNotifications,
   );
 
   useEffect(() => {
@@ -223,10 +223,7 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        AUTH_KEY,
-        JSON.stringify({ authUserId }),
-      );
+      localStorage.setItem(AUTH_KEY, JSON.stringify({ authUserId }));
     } catch {
       // best-effort
     }
@@ -235,9 +232,7 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
   const currentUser = authUserId ? (usersById[authUserId] ?? null) : null;
   const isLoggedIn = currentUser !== null;
 
-  const savedIds = currentUser
-    ? (savedByUser[currentUser.id] ?? [])
-    : [];
+  const savedIds = currentUser ? (savedByUser[currentUser.id] ?? []) : [];
   const votes = currentUser ? (votesByUser[currentUser.id] ?? {}) : {};
 
   const login = (identifier: string): User => {
@@ -258,8 +253,6 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
 
   const getBranches = (id: string) =>
     recipes.filter((r) => r.parentRecipeId === id);
-
-  const voteScore = (recipe: Recipe) => recipe.votes;
 
   const pushNotification = (
     n: Omit<AppNotification, "id" | "time" | "read">,
@@ -319,10 +312,7 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
     if (!currentUser) return;
     const recipe = getRecipe(id);
     if (!recipe) return;
-    if (
-      recipe.authorId !== currentUser.id &&
-      currentUser.role !== "admin"
-    )
+    if (recipe.authorId !== currentUser.id && currentUser.role !== "admin")
       return;
 
     setRecipes((prev) =>
@@ -388,54 +378,39 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
   const vote = (recipeId: string, direction: VoteDirection) => {
     if (!currentUser) return;
     const uid = currentUser.id;
+    const current = votes[recipeId];
+    let delta = 0;
+    const nextUserVotes = { ...votes };
 
-    setVotesByUser((prev) => {
-      const userVotes = { ...(prev[uid] ?? {}) };
-      const current = userVotes[recipeId];
-      let delta = 0;
+    if (current === direction) {
+      delta = -current;
+      delete nextUserVotes[recipeId];
+    } else if (current) {
+      delta = direction - current;
+      nextUserVotes[recipeId] = direction;
+    } else {
+      delta = direction;
+      nextUserVotes[recipeId] = direction;
+    }
 
-      if (current === direction) {
-        delta = -current;
-        delete userVotes[recipeId];
-      } else if (current) {
-        delta = direction - current;
-        userVotes[recipeId] = direction;
-      } else {
-        delta = direction;
-        userVotes[recipeId] = direction;
-      }
-
-      setRecipes((recipesPrev) =>
-        recipesPrev.map((r) =>
+    // Separate setters — avoid nested updates (StrictMode can double-apply side effects)
+    setVotesByUser((prev) => ({ ...prev, [uid]: nextUserVotes }));
+    if (delta !== 0) {
+      setRecipes((prev) =>
+        prev.map((r) =>
           r.id === recipeId ? { ...r, votes: r.votes + delta } : r,
         ),
       );
-
-      return { ...prev, [uid]: userVotes };
-    });
+    }
   };
 
   const toggleSave = (recipeId: string) => {
     if (!currentUser) return;
     const uid = currentUser.id;
+    const currentlySaved = savedIds.includes(recipeId);
 
     setSavedByUser((prev) => {
       const userSaves = prev[uid] ?? [];
-      const currentlySaved = userSaves.includes(recipeId);
-
-      setRecipes((recipesPrev) =>
-        recipesPrev.map((r) =>
-          r.id === recipeId
-            ? {
-                ...r,
-                saveCount: currentlySaved
-                  ? Math.max(0, r.saveCount - 1)
-                  : r.saveCount + 1,
-              }
-            : r,
-        ),
-      );
-
       return {
         ...prev,
         [uid]: currentlySaved
@@ -443,6 +418,18 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
           : [...userSaves, recipeId],
       };
     });
+    setRecipes((prev) =>
+      prev.map((r) =>
+        r.id === recipeId
+          ? {
+              ...r,
+              saveCount: currentlySaved
+                ? Math.max(0, r.saveCount - 1)
+                : r.saveCount + 1,
+            }
+          : r,
+      ),
+    );
   };
 
   const isSaved = (recipeId: string) =>
@@ -469,7 +456,6 @@ export function RecipeProvider({ children }: { children: ReactNode }) {
     votes,
     getRecipe,
     getBranches,
-    voteScore,
     addRecipe,
     deleteRecipe,
     approveRecipe,

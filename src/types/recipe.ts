@@ -1,5 +1,8 @@
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
+/** User vote on a recipe: upvote (1) or downvote (-1). */
+export type VoteDirection = 1 | -1;
+
 export type ApprovalStatus = "approved" | "pending" | "rejected";
 
 export type RecipeBadge =

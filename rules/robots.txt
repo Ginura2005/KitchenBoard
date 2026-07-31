@@ -1,0 +1,10 @@
+# KitchenBoard — allow crawlers to index public SPA routes
+# Replace sitemap host if deploying under a different domain (e.g. ngrok)
+
+User-agent: *
+Allow: /
+
+# Optional LLM discovery (emerging convention)
+# See: /llms.txt
+
+Sitemap: https://kitchenboard.app/sitemap.xml

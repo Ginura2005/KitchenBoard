@@ -1,75 +1,66 @@
-# React + TypeScript + Vite
+# KitchenBoard
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Collaborative recipes on a fridge door — sticky-note cards, remixable versions, community voting, and a simple approve workflow. Built for a vibe-coding hackathon workshop.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Browse as guest** — explore the fridge and library without signing in
+- **Mock login** — pick a chef; any password works
+- **Add a recipe** — pin a new sticky note to the board
+- **Make it my way** — remix / branch an existing recipe
+- **Community vote & save** — upvote, save favorites, climb the leaderboard
+- **Sri Lankan + mixed cuisine** — sample recipes spanning local favorites and beyond
+- **Admin approve** — review pending recipes before they go live
+- **Notifications & profiles** — light social polish on top of the board
 
-## React Compiler
+## Tech stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Layer | Choice |
+|-------|--------|
+| UI | React 19 + TypeScript |
+| Build | Vite |
+| Styling | Tailwind CSS 4 |
+| Routing | React Router |
+| Optional | Vanilla HTML/CSS/JS port in `rules/` |
 
-## Expanding the ESLint configuration
+## Getting started
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Open the URL Vite prints (usually `http://localhost:5173`).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Other scripts:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run build    # typecheck + production build
+npm run lint     # ESLint
+npm run preview  # preview the production build
+```
+
+### Vanilla port (optional)
+
+```bash
+npx serve rules
+```
+
+Or open `rules/index.html` directly in a browser.
+
+## Mock auth
+
+Login is **mock** for the workshop: choose a chef, enter any password. Browse works without logging in. App state persists in `localStorage`.
+
+## Project structure
 
 ```
+src/       React app (components, pages, context, mock data)
+public/    Static assets
+rules/     Vanilla HTML/CSS/JS mirror of the product
+prompts/   Step-by-step workshop build prompts
+```
+
+## License
+
+Hackathon / workshop project — no formal license attached. Use and remix for learning.

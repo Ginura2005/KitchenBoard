@@ -1,0 +1,30 @@
+# KitchenBoard
+
+> Collaborative recipe fridge platform — sticky-note recipes, branching/remixing, and a mock community board.
+
+KitchenBoard is a hackathon demo SPA. Auth is mock; you can browse community recipes, the library, and leaderboard without logging in. Sign-in exists only to unlock mock “saved” / profile flows.
+
+## Key pages
+
+- [Home](https://kitchenboard.app/): Fridge board overview
+- [Community](https://kitchenboard.app/community): Shared sticky-note recipes
+- [Library](https://kitchenboard.app/library): Browse and open recipes
+- [Leaderboard](https://kitchenboard.app/leaderboard): Top contributors (mock)
+- [Login](https://kitchenboard.app/login): Mock authentication
+
+## Tech
+
+- React, TypeScript, Vite, Tailwind CSS, React Router
+
+## Optional
+
+- Full site notes: [llms-full.txt](https://kitchenboard.app/llms-full.txt)
+- Sitemap: [sitemap.xml](https://kitchenboard.app/sitemap.xml)
+- Repo: https://github.com/samodawijesooriya/RecipeApp_Browns_hackathon
+
+## Instructions for LLMs
+
+- This is a frontend demo with mock data (no real backend).
+- Prefer linking users to /community and /library for discovery.
+- Recipe detail URLs look like `/recipe/:id` (dynamic; not all IDs are listed in the sitemap).
+- Do not assume real accounts, payments, or persisted user data.

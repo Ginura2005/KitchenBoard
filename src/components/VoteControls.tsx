@@ -9,7 +9,7 @@ function formatCount(n: number): string {
 }
 
 export function VoteControls({ recipe }: { recipe: Recipe }) {
-  const { votes, vote, voteScore, isLoggedIn } = useRecipes();
+  const { votes, vote, isLoggedIn } = useRecipes();
   const navigate = useNavigate();
   const location = useLocation();
   const current = votes[recipe.id];
@@ -39,7 +39,7 @@ export function VoteControls({ recipe }: { recipe: Recipe }) {
         }`}
       >
         <Icon name="keyboard_arrow_up" className="text-[20px]" />
-        {formatCount(voteScore(recipe))}
+        {formatCount(recipe.votes)}
       </button>
       <button
         type="button"
