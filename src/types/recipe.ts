@@ -56,6 +56,11 @@ export interface User {
   badges: string[];
   followers: number;
   following: number;
+  /** Soft daily kitchen credits (members). Admins unlimited. */
+  credits?: number;
+  creditsResetAt?: string;
+  /** Monthly newsletter preference (default true). */
+  newsletterOptIn?: boolean;
 }
 
 export type NotificationType =

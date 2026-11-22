@@ -1,4 +1,4 @@
-import type { AppNotification, Recipe, User } from "../types/recipe";
+import type { AppNotification, Recipe, User } from "../types/recipe.js";
 
 const IMG = "https://lh3.googleusercontent.com/aida-public/";
 

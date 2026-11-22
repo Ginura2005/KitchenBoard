@@ -1,8 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useRecipes } from "../context/RecipeContext";
 import { Icon } from "../components/Icon";
 import { StickyNote } from "../components/StickyNote";
+import { updateNewsletterOptIn } from "../api/client";
+import { useToast } from "../components/Toast";
 import type { Recipe } from "../types/recipe";
 
 const WEEKS = 26;
@@ -50,9 +52,11 @@ function buildContributionMap(
 }
 
 export function Profile() {
-  const { currentUser, recipes, logout, isLoggedIn } = useRecipes();
+  const { currentUser, recipes, logout, isLoggedIn, refresh } = useRecipes();
   const navigate = useNavigate();
   const location = useLocation();
+  const { pushToast } = useToast();
+  const [prefBusy, setPrefBusy] = useState(false);
 
   const myRecipes = useMemo(
     () =>
@@ -131,6 +135,25 @@ export function Profile() {
               <span className="font-semibold text-amber-700 capitalize">
                 {currentUser.role}
               </span>
+              {currentUser.role !== "admin" &&
+                typeof currentUser.credits === "number" && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <span className="font-semibold text-accent-green-dark">
+                      {currentUser.credits} credits
+                    </span>
+                  </>
+                )}
+              {currentUser.role === "admin" && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span className="font-semibold text-accent-green-dark">
+                    unlimited credits
+                  </span>
+                </>
+              )}
             </p>
             <p className="mx-auto mt-3 max-w-xl text-sm text-on-surface-variant md:mx-0">
               {currentUser.bio}
@@ -156,6 +179,15 @@ export function Profile() {
               <Icon name="logout" className="text-[16px]" />
               Log out
             </button>
+            {currentUser.role === "admin" && (
+              <Link
+                to="/admin/newsletter"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-bold text-white"
+              >
+                <Icon name="mail" className="text-[16px]" />
+                Manage newsletter
+              </Link>
+            )}
           </div>
           <div className="grid shrink-0 grid-cols-3 gap-4 text-center md:grid-cols-1">
             <div>
@@ -184,6 +216,45 @@ export function Profile() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="mb-10 rounded-xl border border-outline-variant/40 bg-white p-6 shadow-sm">
+        <h2 className="mb-1 flex items-center gap-2 text-xl font-semibold text-on-surface">
+          <Icon name="mail" className="text-primary" />
+          Email preferences
+        </h2>
+        <p className="mb-4 text-sm text-on-surface-variant">
+          Welcome and sign-in notices are sent when Resend is connected.
+          Monthly digests can be toggled here.
+        </p>
+        <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={currentUser.newsletterOptIn !== false}
+            disabled={prefBusy}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setPrefBusy(true);
+              void updateNewsletterOptIn(next)
+                .then(async () => {
+                  pushToast(
+                    next ? "Subscribed to monthly letter" : "Unsubscribed",
+                    "success",
+                  );
+                  await refresh();
+                })
+                .catch((err) =>
+                  pushToast(
+                    err instanceof Error ? err.message : "Update failed",
+                    "error",
+                  ),
+                )
+                .finally(() => setPrefBusy(false));
+            }}
+            className="h-4 w-4"
+          />
+          Monthly KitchenBoard newsletter
+        </label>
       </section>
 
       <section className="mb-10 rounded-xl border border-outline-variant/40 bg-white p-6 shadow-sm">

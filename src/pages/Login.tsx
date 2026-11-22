@@ -1,40 +1,22 @@
-import { useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import {
+  SignIn,
+  SignedIn,
+  SignedOut,
+} from "@clerk/clerk-react";
 import { useRecipes } from "../context/RecipeContext";
-import { mockUsers } from "../data/mockData";
 import { Icon } from "../components/Icon";
 
-/** Pickable mock accounts shown on the login fridge door. */
-const PICKABLE = mockUsers.filter((u) =>
-  ["u-you", "u-nimali", "u-sarah", "u-mark", "u-anna", "u-dave"].includes(u.id),
-);
-
 export function Login() {
-  const { login, isLoggedIn } = useRecipes();
-  const navigate = useNavigate();
+  const { isLoggedIn, loading } = useRecipes();
   const location = useLocation();
   const from =
     (location.state as { from?: { pathname?: string } } | null)?.from
       ?.pathname ?? "/";
 
-  const [selectedId, setSelectedId] = useState(PICKABLE[0]?.id ?? "u-you");
-  const [handleInput, setHandleInput] = useState("");
-  const [password, setPassword] = useState("");
-
-  if (isLoggedIn) {
+  if (!loading && isLoggedIn) {
     return <Navigate to={from === "/login" ? "/" : from} replace />;
   }
-
-  const selected = PICKABLE.find((u) => u.id === selectedId) ?? PICKABLE[0];
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const identifier = handleInput.trim() || selectedId;
-    login(identifier);
-    // password is intentionally ignored — any value (including empty) works
-    void password;
-    navigate(from === "/login" ? "/" : from, { replace: true });
-  };
 
   return (
     <main className="fridge-texture mx-auto flex w-full max-w-lg flex-col items-center px-4 py-12 md:px-12">
@@ -50,120 +32,45 @@ export function Login() {
             Come into the kitchen
           </h1>
           <p className="mt-2 text-sm text-on-surface-variant">
-            Pick a chef, type any password — it unlocks the fridge door.
+            Sign in with Google to pin recipes, vote, and (if you&apos;re an
+            admin) approve the fridge.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <fieldset>
-            <legend className="mb-3 text-xs font-bold tracking-wide text-on-surface-variant uppercase">
-              Who&apos;s cooking today?
-            </legend>
-            <div className="grid grid-cols-3 gap-3">
-              {PICKABLE.map((user) => {
-                const active = selectedId === user.id;
-                return (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(user.id);
-                      setHandleInput("");
-                    }}
-                    className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-2 transition-all ${
-                      active
-                        ? "border-accent-green bg-white shadow-md"
-                        : "border-transparent bg-white/50 hover:border-outline-variant/50"
-                    }`}
-                  >
-                    {user.avatar ? (
-                      <img
-                        src={user.avatar}
-                        alt={user.name}
-                        className="h-12 w-12 rounded-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary font-hand text-lg text-white">
-                        {user.name[0]}
-                      </div>
-                    )}
-                    <span className="text-center text-xs font-semibold leading-tight text-on-surface">
-                      {user.name.split(" ")[0]}
-                    </span>
-                    {user.role === "admin" && (
-                      <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
-                        Admin
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {selected && (
-              <p className="mt-2 text-center text-xs text-on-surface-variant">
-                Signing in as{" "}
-                <span className="font-semibold text-on-surface">
-                  {selected.name}
-                </span>{" "}
-                ({selected.handle})
-              </p>
-            )}
-          </fieldset>
-
-          <div>
-            <label
-              htmlFor="handle"
-              className="mb-1 block text-xs font-bold tracking-wide text-on-surface-variant uppercase"
-            >
-              Or type a handle
-            </label>
-            <input
-              id="handle"
-              type="text"
-              value={handleInput}
-              onChange={(e) => setHandleInput(e.target.value)}
-              placeholder="@lanka_kitchen"
-              className="w-full rounded-lg border border-outline-variant/60 bg-white px-3 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:border-accent-green focus:outline-none"
+        <SignedOut>
+          <div className="flex justify-center">
+            <SignIn
+              routing="hash"
+              forceRedirectUrl={from === "/login" ? "/" : from}
+              signUpForceRedirectUrl={from === "/login" ? "/" : from}
+              appearance={{
+                elements: {
+                  rootBox: "w-full",
+                  card: "shadow-none bg-transparent",
+                },
+              }}
             />
           </div>
+          <p className="mt-4 flex items-start gap-2 text-xs text-on-surface-variant">
+            <Icon name="info" className="mt-0.5 text-[16px]" />
+            Enable Google under Clerk Dashboard → Configure → SSO connections.
+            Admins are emails listed in ADMIN_EMAILS.
+          </p>
+        </SignedOut>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1 block text-xs font-bold tracking-wide text-on-surface-variant uppercase"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="anything works"
-              className="w-full rounded-lg border border-outline-variant/60 bg-white px-3 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:border-accent-green focus:outline-none"
-            />
-            <p className="mt-1.5 flex items-center gap-1 text-xs text-on-surface-variant">
-              <Icon name="lock_open" className="text-[14px]" />
-              Any password unlocks the fridge door — this is mock auth.
-            </p>
-          </div>
-
-          <button
-            type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent-green py-3 text-sm font-bold text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-95"
-          >
-            <Icon name="door_open" />
-            Open the fridge
-          </button>
-        </form>
+        <SignedIn>
+          <p className="text-center text-sm text-on-surface-variant">
+            You&apos;re signed in — redirecting…
+          </p>
+        </SignedIn>
       </div>
 
-      <p className="mt-8 text-center text-sm text-on-surface-variant">
-        Just browsing?{" "}
-        <Link to="/" className="font-semibold text-primary hover:underline">
-          Peek at recipes without logging in →
-        </Link>
-      </p>
+      <Link
+        to="/"
+        className="mt-8 text-sm font-semibold text-on-surface-variant underline-offset-2 hover:underline"
+      >
+        Browse the fridge as a guest
+      </Link>
     </main>
   );
 }

@@ -8,7 +8,12 @@ interface RecipeImageProps {
 }
 
 /** Recipe photo that degrades to a warm placeholder if the image fails. */
-export function RecipeImage({ src, alt, className = "" }: RecipeImageProps) {
+export function RecipeImage({
+  src,
+  alt,
+  className = "",
+  priority = false,
+}: RecipeImageProps & { priority?: boolean }) {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
@@ -27,7 +32,9 @@ export function RecipeImage({ src, alt, className = "" }: RecipeImageProps) {
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={priority ? "eager" : "lazy"}
+      decoding="async"
+      fetchPriority={priority ? "high" : "auto"}
       onError={() => setFailed(true)}
       className={className}
     />

@@ -1,19 +1,22 @@
 import { useState, type FormEvent } from "react";
 import type { Difficulty, InstructionStep, RecipeDraft } from "../../types/recipe";
 import { CATEGORIES } from "../../data/mockData";
+import { uploadRecipeImage } from "../../api/client";
+import { prepareRecipeImage } from "../../utils/imagePrepare";
 import { Icon } from "../Icon";
 import { IngredientInput } from "../IngredientInput/IngredientInput";
+import { useToast } from "../Toast";
 
 interface RecipeFormProps {
-  /** Prefill (used when forking an existing recipe) */
   initial?: Partial<RecipeDraft>;
   isFork?: boolean;
-  onCommit: (draft: RecipeDraft) => void;
+  onCommit: (draft: RecipeDraft) => void | Promise<void>;
 }
 
 const DIFFICULTIES: Difficulty[] = ["Easy", "Medium", "Hard"];
 
 export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProps) {
+  const { pushToast } = useToast();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [ingredients, setIngredients] = useState<string[]>(
@@ -33,6 +36,11 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
   const [servings, setServings] = useState(initial?.servings ?? 2);
   const [tags, setTags] = useState((initial?.tags ?? []).join(", "));
   const [changeNote, setChangeNote] = useState(initial?.changeNote ?? "");
+  const [preparedBlob, setPreparedBlob] = useState<Blob | null>(null);
+  const [imagePreview, setImagePreview] = useState(initial?.image ?? "");
+  const [uploadPhase, setUploadPhase] = useState<
+    "idle" | "preparing" | "uploading" | "saving"
+  >("idle");
   const [error, setError] = useState("");
 
   const updateStep = (index: number, patch: Partial<InstructionStep>) =>
@@ -40,7 +48,31 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
       prev.map((s, i) => (i === index ? { ...s, ...patch } : s)),
     );
 
-  const handleSubmit = (e: FormEvent) => {
+  const onPickFile = async (file: File | null) => {
+    if (!file) {
+      setPreparedBlob(null);
+      setImagePreview(initial?.image ?? "");
+      return;
+    }
+    setError("");
+    setUploadPhase("preparing");
+    try {
+      const prepared = await prepareRecipeImage(file);
+      setPreparedBlob(prepared.blob);
+      setImagePreview(prepared.previewUrl);
+      pushToast(
+        `Photo ready (~${Math.round(prepared.bytes / 1024)}KB WebP)`,
+        "info",
+      );
+    } catch (err) {
+      setPreparedBlob(null);
+      setError(err instanceof Error ? err.message : "Could not process image");
+    } finally {
+      setUploadPhase("idle");
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanIngredients = ingredients.map((i) => i.trim()).filter(Boolean);
     const cleanSteps = steps.filter((s) => s.text.trim());
@@ -54,29 +86,73 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
       return setError("Tell the community what you changed in your version.");
 
     setError("");
-    onCommit({
-      title: title.trim(),
-      description: description.trim(),
-      ingredients: cleanIngredients,
-      instructions: cleanSteps.map((s, i) => ({
-        title: s.title.trim() || `Step ${i + 1}`,
-        text: s.text.trim(),
-      })),
-      category,
-      cuisine: cuisine.trim() || "Home-style",
-      cookingTime,
-      difficulty,
-      servings,
-      tags: tags
-        .split(",")
-        .map((t) => t.trim().toLowerCase())
-        .filter(Boolean),
-      image: initial?.image,
-      parentRecipeId: initial?.parentRecipeId,
-      changeNote: changeNote.trim() || undefined,
-    });
+    setUploadPhase("saving");
+
+    let imageUrl =
+      preparedBlob ? undefined : imagePreview || initial?.image;
+    // Forks with external mock URLs: clear unless newly uploaded
+    if (
+      imageUrl &&
+      !preparedBlob &&
+      !imageUrl.includes("blob.vercel-storage.com") &&
+      !isFork
+    ) {
+      imageUrl = undefined;
+    }
+    if (isFork && !preparedBlob && initial?.image) {
+      // Keep parent image only if already on Blob; else omit (admin seed URLs ok for display only)
+      imageUrl = initial.image.includes("blob.vercel-storage.com")
+        ? initial.image
+        : undefined;
+    }
+
+    try {
+      if (preparedBlob) {
+        setUploadPhase("uploading");
+        const uploaded = await uploadRecipeImage(
+          preparedBlob,
+          "image/webp",
+        );
+        imageUrl = uploaded.url;
+      }
+
+      setUploadPhase("saving");
+      await onCommit({
+        title: title.trim(),
+        description: description.trim(),
+        ingredients: cleanIngredients,
+        instructions: cleanSteps.map((s, i) => ({
+          title: s.title.trim() || `Step ${i + 1}`,
+          text: s.text.trim(),
+        })),
+        category,
+        cuisine: cuisine.trim() || "Home-style",
+        cookingTime,
+        difficulty,
+        servings,
+        tags: tags
+          .split(",")
+          .map((t) => t.trim().toLowerCase())
+          .filter(Boolean),
+        image: imageUrl,
+        parentRecipeId: initial?.parentRecipeId,
+        changeNote: changeNote.trim() || undefined,
+      });
+      pushToast(
+        isFork ? "Version submitted for approval" : "Recipe sent for review",
+        "success",
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not save recipe.";
+      setError(message);
+      pushToast(message, "error");
+    } finally {
+      setUploadPhase("idle");
+    }
   };
 
+  const busy = uploadPhase !== "idle";
   const labelCls =
     "mb-1.5 block text-xs font-bold tracking-wider text-on-surface-variant uppercase";
   const inputCls =
@@ -84,7 +160,6 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
-      {/* Basics */}
       <section>
         <label htmlFor="title" className={labelCls}>
           Recipe name
@@ -122,13 +197,12 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
             value={changeNote}
             onChange={(e) => setChangeNote(e.target.value)}
             rows={2}
-            placeholder="e.g. Added blueberries, reduced sugar, made it vegan..."
+            placeholder="e.g. Added blueberries, reduced sugar..."
             className={inputCls}
           />
         </section>
       )}
 
-      {/* Meta */}
       <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div>
           <label htmlFor="category" className={labelCls}>
@@ -206,15 +280,13 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
         </div>
       </section>
 
-      {/* Ingredients */}
       <section className="rounded-xl border border-outline-variant/40 bg-paper p-5 shadow-sm">
         <h3 className="mb-4 font-hand text-xl font-semibold text-primary">
-          What you'll need
+          What you&apos;ll need
         </h3>
         <IngredientInput ingredients={ingredients} onChange={setIngredients} />
       </section>
 
-      {/* Instructions */}
       <section className="rounded-xl border border-outline-variant/40 bg-paper p-5 shadow-sm">
         <h3 className="mb-4 font-hand text-xl font-semibold text-primary">
           The process
@@ -278,6 +350,31 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
         />
       </section>
 
+      <section>
+        <label htmlFor="photo" className={labelCls}>
+          Recipe photo
+        </label>
+        <input
+          id="photo"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          disabled={busy}
+          onChange={(e) => void onPickFile(e.target.files?.[0] ?? null)}
+          className="block w-full text-sm text-on-surface-variant file:mr-3 file:rounded-lg file:border-0 file:bg-primary-container file:px-3 file:py-2 file:text-sm file:font-semibold file:text-primary"
+        />
+        {imagePreview ? (
+          <img
+            src={imagePreview}
+            alt="Recipe preview"
+            className="mt-3 h-40 w-full rounded-lg object-cover"
+          />
+        ) : null}
+        <p className="mt-1.5 text-xs text-on-surface-variant">
+          JPEG/PNG/WebP — compressed to WebP on your device, re-checked on the
+          server (costs 1 kitchen credit).
+        </p>
+      </section>
+
       {error && (
         <p className="flex items-center gap-2 rounded-lg bg-error/10 px-4 py-3 text-sm font-semibold text-error">
           <Icon name="error" className="text-[18px]" /> {error}
@@ -286,14 +383,23 @@ export function RecipeForm({ initial, isFork = false, onCommit }: RecipeFormProp
 
       <button
         type="submit"
-        className="flex w-full transform items-center justify-center gap-2 rounded-xl bg-accent-green py-4 text-lg font-bold text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98]"
+        disabled={busy}
+        className="flex w-full transform items-center justify-center gap-2 rounded-xl bg-accent-green py-4 text-lg font-bold text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98] disabled:opacity-60"
       >
         <Icon name="commit" className="text-2xl" />
-        {isFork ? "Submit for Approval" : "Add Recipe"}
+        {uploadPhase === "preparing"
+          ? "Preparing photo..."
+          : uploadPhase === "uploading"
+            ? "Uploading..."
+            : uploadPhase === "saving"
+              ? "Saving..."
+              : isFork
+                ? "Submit for Approval"
+                : "Add Recipe"}
       </button>
       <p className="text-center text-xs text-on-surface-variant">
-        Your {isFork ? "version" : "recipe"} will wait for approval before it
-        hits the fridge. The original is never overwritten.
+        Your {isFork ? "version" : "recipe"} waits for approval before it hits
+        the fridge (2 credits).
       </p>
     </form>
   );

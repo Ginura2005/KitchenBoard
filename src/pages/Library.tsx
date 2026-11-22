@@ -16,16 +16,33 @@ const TIME_FILTERS = [
 
 /** The full recipe database: global search + filters + delete. */
 export function Library() {
-  const { recipes, users, currentUser, deleteRecipe } = useRecipes();
+  const {
+    recipes,
+    users,
+    currentUser,
+    deleteRecipe,
+    approveRecipe,
+    rejectRecipe,
+    hasMore,
+    loadMore,
+    loading,
+  } = useRecipes();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [difficulty, setDifficulty] = useState<Difficulty | "All">("All");
   const [maxTime, setMaxTime] = useState(Infinity);
   const [confirmDelete, setConfirmDelete] = useState<Recipe | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const pendingQueue = useMemo(
+    () =>
+      currentUser?.role === "admin"
+        ? recipes.filter((r) => r.status === "pending")
+        : [],
+    [recipes, currentUser],
+  );
 
   const results = useMemo(() => {
-    // Guests/members see approved recipes; authors see their pending;
-    // admins see everything so they can review.
     let pool = recipes.filter(
       (r) =>
         r.status === "approved" ||
@@ -53,6 +70,45 @@ export function Library() {
           chef.
         </p>
       </header>
+
+      {pendingQueue.length > 0 && (
+        <section className="mb-10 rounded-xl border border-amber-300/60 bg-amber-50 p-5">
+          <h2 className="mb-3 flex items-center gap-2 font-hand text-2xl font-semibold text-amber-900">
+            <Icon name="pending_actions" /> Pending review ({pendingQueue.length})
+          </h2>
+          <ul className="space-y-3">
+            {pendingQueue.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/80 px-4 py-3"
+              >
+                <div>
+                  <p className="font-semibold text-on-surface">{r.title}</p>
+                  <p className="text-xs text-on-surface-variant">
+                    by {users[r.authorId]?.handle ?? "unknown"}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void approveRecipe(r.id)}
+                    className="rounded-lg bg-accent-green px-3 py-1.5 text-sm font-bold text-white"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void rejectRecipe(r.id)}
+                    className="rounded-lg border border-error/40 px-3 py-1.5 text-sm font-bold text-error"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mb-6">
         <SearchBar value={query} onChange={setQuery} />
@@ -110,26 +166,45 @@ export function Library() {
         <div className="py-20 text-center">
           <Icon name="search_off" className="text-6xl text-on-surface-variant/40" />
           <p className="mt-4 font-hand text-2xl text-on-surface-variant">
-            No recipes match — try loosening the filters.
+            {loading
+              ? "Loading the fridge..."
+              : "No recipes match — try loosening the filters."}
           </p>
         </div>
       ) : (
-        <div className="masonry">
-          {results.map((recipe) => (
-            <div key={recipe.id} className="masonry-item">
-              <RecipeCard
-                recipe={recipe}
-                onDelete={
-                  currentUser &&
-                  (recipe.authorId === currentUser.id ||
-                    currentUser.role === "admin")
-                    ? handleDelete
-                    : undefined
-                }
-              />
+        <>
+          <div className="masonry">
+            {results.map((recipe) => (
+              <div key={recipe.id} className="masonry-item">
+                <RecipeCard
+                  recipe={recipe}
+                  onDelete={
+                    currentUser &&
+                    (recipe.authorId === currentUser.id ||
+                      currentUser.role === "admin")
+                      ? handleDelete
+                      : undefined
+                  }
+                />
+              </div>
+            ))}
+          </div>
+          {hasMore && (
+            <div className="mt-10 flex justify-center">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => {
+                  setLoadingMore(true);
+                  void loadMore().finally(() => setLoadingMore(false));
+                }}
+                className="rounded-lg border border-outline-variant/60 px-5 py-2.5 text-sm font-semibold text-on-surface-variant hover:bg-surface-container disabled:opacity-50"
+              >
+                {loadingMore ? "Loading..." : "Load more recipes"}
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
 
       {/* Delete confirmation */}

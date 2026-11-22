@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useRecipes } from "../context/RecipeContext";
 import { Icon } from "../components/Icon";
 import { RecipeImage } from "../components/RecipeImage";
 import { VoteControls } from "../components/VoteControls";
+import { PageSkeleton } from "../components/Skeleton";
+import type { Recipe } from "../types/recipe";
 
 export function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -19,10 +21,37 @@ export function RecipeDetail() {
     toggleSave,
     approveRecipe,
     rejectRecipe,
+    ensureRecipe,
+    loading,
   } = useRecipes();
   const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [recipe, setRecipe] = useState<Recipe | undefined>(
+    id ? getRecipe(id) : undefined,
+  );
+  const [detailLoading, setDetailLoading] = useState(true);
 
-  const recipe = id ? getRecipe(id) : undefined;
+  useEffect(() => {
+    if (!id) {
+      setDetailLoading(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setDetailLoading(true);
+      const full = await ensureRecipe(id);
+      if (!cancelled) {
+        setRecipe(full);
+        setDetailLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, ensureRecipe]);
+
+  if (loading || detailLoading) {
+    return <PageSkeleton />;
+  }
 
   if (!recipe) {
     return (
@@ -137,6 +166,7 @@ export function RecipeDetail() {
             <RecipeImage
               src={recipe.image}
               alt={recipe.title}
+              priority
               className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute right-0 bottom-0 left-0 flex h-24 items-end justify-between bg-gradient-to-t from-black/50 to-transparent p-4">
