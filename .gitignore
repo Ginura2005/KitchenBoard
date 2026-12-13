@@ -27,3 +27,6 @@ dist-ssr
 .env.local
 .env*
 !.env.example
+
+.agents/
+skills-lock.json

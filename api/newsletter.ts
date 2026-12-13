@@ -41,17 +41,16 @@ async function handleCron(req: VercelRequest, res: VercelResponse) {
     return json(req, res, 405, { error: "Method not allowed" });
   }
 
+  // Vercel Cron sends "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is set.
+  // Headers like x-vercel-cron can be faked by anyone, so the secret is the only check.
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.authorization;
-  const isVercelCron = req.headers["x-vercel-cron"] === "1";
-  if (cronSecret) {
-    if (authHeader !== `Bearer ${cronSecret}` && !isVercelCron) {
-      return json(req, res, 401, { error: "Unauthorized" });
+  if (!cronSecret) {
+    if (process.env.VERCEL) {
+      return json(req, res, 503, { error: "CRON_SECRET not configured" });
     }
-  } else if (process.env.VERCEL && !isVercelCron) {
-    if (!authHeader?.startsWith("Bearer ")) {
-      return json(req, res, 401, { error: "Unauthorized" });
-    }
+  } else if (authHeader !== `Bearer ${cronSecret}`) {
+    return json(req, res, 401, { error: "Unauthorized" });
   }
 
   try {
